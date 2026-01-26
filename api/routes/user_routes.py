@@ -5,11 +5,11 @@ user_bp = Blueprint('users', __name__)
 
 @user_bp.route('/')
 def index_redirect():
-    # This might need to be handled in app.py or here. 
-    # Since the main page is served from root /, let's keep the API routes here 
-    # but the view route might be better in app.py or a 'views' blueprint.
-    # For now, let's keep the API routes here.
     return render_template('index.html')
+
+@user_bp.route('/performance')
+def performance_page():
+    return render_template('performance.html')
 
 @user_bp.route('/api/users', methods=['GET', 'POST'])
 def handle_users():

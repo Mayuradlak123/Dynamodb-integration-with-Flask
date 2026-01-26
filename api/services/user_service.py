@@ -2,6 +2,8 @@ from botocore.exceptions import ClientError
 import uuid
 from config.db import get_table
 
+from config.cache_config import cache
+
 def create_user(data):
     """Creates a new student."""
     table = get_table()
@@ -17,17 +19,24 @@ def create_user(data):
     }
     try:
         table.put_item(Item=item)
+        cache.delete('all_users')
         return item
     except ClientError as e:
         print(f"Error creating user: {e}")
         return None
 
 def get_users():
-    """Retrieves all users."""
+    """Retrieves all users with caching."""
+    cached_users = cache.get('all_users')
+    if cached_users:
+        return cached_users
+
     table = get_table()
     try:
         response = table.scan()
-        return response.get('Items', [])
+        users = response.get('Items', [])
+        cache.set('all_users', users)
+        return users
     except ClientError as e:
         print(f"Error getting users: {e}")
         return []
@@ -58,6 +67,7 @@ def update_user(user_id, data):
             ExpressionAttributeValues=expression_attribute_values,
             ReturnValues="ALL_NEW"
         )
+        cache.delete('all_users')
         return response.get('Attributes')
     except ClientError as e:
         print(f"Error updating user: {e}")
@@ -68,6 +78,7 @@ def delete_user(user_id):
     table = get_table()
     try:
         table.delete_item(Key={'id': user_id})
+        cache.delete('all_users')
         return True
     except ClientError as e:
         print(f"Error deleting user: {e}")

@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-8">
+    <!-- Header Section -->
+    <div class="text-center space-y-2">
+        <h1 class="text-3xl font-extrabold text-gray-900 sm:text-4xl">
+            API Performance Tester
+        </h1>
+        <p class="text-lg text-gray-600">
+            Monitor latency and reliability of your endpoints in real-time.
+        </p>
+    </div>
+
+    <!-- Configuration Panel -->
+    <div class="glass-panel p-8 rounded-2xl shadow-xl transition-all hover:shadow-2xl">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="col-span-1 md:col-span-2">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Target Endpoint URL</label>
+                <input type="text" id="target-url" value="/api/users"
+                    class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+                    placeholder="https://api.example.com/v1/resource">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Number of Calls</label>
+                <input type="number" id="call-count" value="10" min="1" max="1000"
+                    class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Duration (Seconds)</label>
+                <input type="number" id="test-duration" value="5" min="1" max="60"
+                    class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all">
+            </div>
+        </div>
+        <div class="mt-8">
+            <button id="start-test-btn"
+                class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold py-4 rounded-xl shadow-lg hover:from-blue-700 hover:to-indigo-700 transform hover:-translate-y-0.5 transition-all focus:outline-none focus:ring-4 focus:ring-blue-300">
+                Run Performance Analysis
+            </button>
+        </div>
+    </div>
+
+    <!-- Results Dashboard (Hidden initially) -->
+    <div id="results-dashboard" class="hidden space-y-8 animate-fade-in">
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+            <div class="glass-panel p-6 rounded-xl text-center">
+                <p class="text-sm font-medium text-gray-500 uppercase tracking-wider">Avg Latency</p>
+                <p id="avg-latency" class="mt-2 text-3xl font-bold text-blue-600">0ms</p>
+            </div>
+            <div class="glass-panel p-6 rounded-xl text-center">
+                <p class="text-sm font-medium text-gray-500 uppercase tracking-wider">Success Rate</p>
+                <p id="success-rate" class="mt-2 text-3xl font-bold text-green-600">0%</p>
+            </div>
+            <div class="glass-panel p-6 rounded-xl text-center">
+                <p class="text-sm font-medium text-gray-500 uppercase tracking-wider">Total Time</p>
+                <p id="total-execution-time" class="mt-2 text-3xl font-bold text-orange-600">0ms</p>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="glass-panel p-6 rounded-xl overflow-hidden">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-900">Live Execution Progress</h3>
+                <span id="progress-text" class="text-sm font-medium text-gray-500">0%</span>
+            </div>
+            <div class="w-full bg-gray-100 rounded-full h-3">
+                <div id="progress-bar" class="bg-blue-600 h-3 rounded-full transition-all duration-300 w-0"></div>
+            </div>
+        </div>
+
+        <!-- Detailed Log Table -->
+        <div class="glass-panel rounded-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                <h3 class="text-lg font-bold text-gray-900">Request Trace Log</h3>
+            </div>
+            <div class="overflow-x-auto max-h-96">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Request #</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Latency</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Payload</th>
+                        </tr>
+                    </thead>
+                    <tbody id="log-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Log entries will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-fade-in {
+        animation: fadeIn 0.5s ease-out forwards;
+    }
+</style>
+
+<script>
+    document.getElementById('start-test-btn').addEventListener('click', async function () {
+        const url = document.getElementById('target-url').value;
+        const callCount = parseInt(document.getElementById('call-count').value);
+        const duration = parseInt(document.getElementById('test-duration').value);
+        const btn = this;
+        const dashboard = document.getElementById('results-dashboard');
+        const logBody = document.getElementById('log-body');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        const formatTime = (ms) => {
+            const s = Math.floor(ms / 1000);
+            const m = ms % 1000;
+            return s > 0 ? `${s} s and ${m} ms` : `${m} ms`;
+        };
+
+        // UI Reset
+        btn.disabled = true;
+        btn.innerHTML = '<span class="flex items-center justify-center"><svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Analyzing...</span>';
+        dashboard.classList.remove('hidden');
+        logBody.innerHTML = '';
+        progressBar.style.width = '0%';
+        progressText.textContent = '0%';
+
+        let completed = 0;
+        let successful = 0;
+        let totalLatency = 0;
+        const startTime = Date.now();
+        const interval = (duration * 1000) / callCount;
+
+        for (let i = 1; i <= callCount; i++) {
+            const reqStart = Date.now();
+
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const reqEnd = Date.now();
+                const latency = reqEnd - reqStart;
+                totalLatency += latency;
+                completed++;
+
+                if (response.ok) successful++;
+
+                // Add to log
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${i}</td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${response.ok ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                        ${response.status} ${response.statusText}
+                    </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${latency}ms</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">GET ${url}</td>
+            `;
+                logBody.prepend(row);
+
+                // Update Stats
+                document.getElementById('avg-latency').textContent = formatTime(Math.round(totalLatency / completed));
+                document.getElementById('success-rate').textContent = Math.round((successful / completed) * 100) + '%';
+
+                const totalCompletedElem = document.getElementById('total-completed');
+                if (totalCompletedElem) totalCompletedElem.textContent = completed;
+
+                const progress = Math.round((completed / callCount) * 100);
+                progressBar.style.width = progress + '%';
+                progressText.textContent = progress + '%';
+
+                // Respect the duration/interval
+                const elapsed = Date.now() - reqStart;
+                if (elapsed < interval) {
+                    await new Promise(resolve => setTimeout(resolve, interval - elapsed));
+                }
+
+            } catch (error) {
+                completed++;
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${i}</td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                        FAILED
+                    </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">ERR</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${error.message}</td>
+            `;
+                logBody.prepend(row);
+            }
+        }
+
+
+        const totalTime = Date.now() - startTime;
+        const totalTimeElem = document.getElementById('total-execution-time');
+        if (totalTimeElem) totalTimeElem.textContent = formatTime(totalTime);
+
+        btn.disabled = false;
+        btn.textContent = 'Run Performance Analysis';
+    });
+</script>
+{% endblock %}
